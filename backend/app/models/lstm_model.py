@@ -13,8 +13,8 @@ from tensorflow.keras.layers import (
 )
 from tensorflow.keras.optimizers import Adam
 
-from utils.audio import (
-    compute_stft, log_magnitude, build_lstm_sequences,
+from app.utils.audio import (
+    compute_stft, log_magnitude, band_limit, build_lstm_sequences,
     istft_from_mag_phase, N_BINS, T_SEQ
 )
 
@@ -89,7 +89,7 @@ def enhance_with_lstm(y_noisy:   np.ndarray,
     → normalize → LSTM → expm1 → ISTFT → enhanced waveform
     """
     mag, phase = compute_stft(y_noisy)
-    log_mag    = log_magnitude(mag)
+    log_mag    = band_limit(log_magnitude(mag))
     X_seq      = build_lstm_sequences(log_mag)
     X_norm     = (X_seq - lstm_mean) / lstm_std
     Y_pred     = model.predict(X_norm, batch_size=256, verbose=0)

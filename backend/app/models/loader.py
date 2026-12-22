@@ -6,6 +6,8 @@ import os
 import numpy as np
 import tensorflow as tf
 
+from app.models.lstm_model import build_lstm_attention
+
 
 class ModelRegistry:
     """
@@ -39,7 +41,11 @@ class ModelRegistry:
 
         # LSTM
         if os.path.exists(lstm_path):
-            self.lstm_model = tf.keras.models.load_model(lstm_path)
+            # The saved model contains a Lambda layer, which Keras refuses to
+            # deserialize by default. Rebuild the architecture from code and
+            # load only the weights, so no pickled bytecode is executed.
+            self.lstm_model, _ = build_lstm_attention()
+            self.lstm_model.load_weights(lstm_path)
             print(f"  ✅ LSTM loaded      ← {lstm_path}")
         else:
             errors.append(f"LSTM model not found: {lstm_path}")

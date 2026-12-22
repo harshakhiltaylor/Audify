@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import librosa
 import librosa.display
 
-from utils.audio import compute_stft, SAMPLE_RATE, HOP_LENGTH
+from app.utils.audio import compute_stft, SAMPLE_RATE, HOP_LENGTH
 
 
 def spectrogram_to_b64(y: np.ndarray, title: str = "") -> str:

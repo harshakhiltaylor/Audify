@@ -1,7 +1,14 @@
 // hooks/useEnhancement.js
 import { useState, useCallback } from "react";
 
-const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:8000/api/v1";
+const API_BASE = process.env.REACT_APP_API_URL || "/api/v1";
+
+async function errorFrom(res) {
+  const err = await res.json().catch(() => ({}));
+  if (typeof err.detail === "string") return new Error(err.detail);
+  if (res.status === 413) return new Error("File is too large. Try a shorter clip (under 4 MB).");
+  return new Error(`Server error ${res.status}`);
+}
 
 export function useEnhancement() {
   const [loading, setLoading]   = useState(false);
@@ -23,8 +30,7 @@ export function useEnhancement() {
         method: "POST", body: fd,
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Server error ${res.status}`);
+        throw await errorFrom(res);
       }
       setResult(await res.json());
     } catch (e) {
@@ -43,8 +49,7 @@ export function useEnhancement() {
         body:    JSON.stringify({ audio_b64: audioB64, model_type: modelType }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Server error ${res.status}`);
+        throw await errorFrom(res);
       }
       setResult(await res.json());
     } catch (e) {

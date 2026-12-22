@@ -1,192 +1,137 @@
-# Speech Enhancement — DNN + LSTM+Attention
-## VoiceBank-DEMAND Dataset | FastAPI Backend | React Frontend
+# Audify
 
----
+[![CI](https://github.com/harshakhiltaylor/Audify/actions/workflows/ci.yml/badge.svg)](https://github.com/harshakhiltaylor/Audify/actions/workflows/ci.yml)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Project Structure
+Audify removes background noise from speech in the browser. Upload a clip or record
+from your microphone, then compare two neural networks trained on VoiceBank-DEMAND:
+a residual DNN and a BiLSTM with temporal attention.
 
-```
-speech_enhancement/
-├── colab/
-│   └── train.py              ← Complete Colab training script
-├── backend/
-│   ├── main.py               ← FastAPI app entry point
-│   ├── requirements.txt
-│   ├── saved_models/         ← Put your trained models here
-│   │   ├── dnn_best.keras
-│   │   ├── lstm_best.keras
-│   │   ├── norm_params.npz
-│   │   └── lstm_norm_params.npz
-│   ├── api/
-│   │   └── routes.py         ← All API endpoints
-│   ├── models/
-│   │   ├── dnn_model.py      ← DNN architecture + inference
-│   │   ├── lstm_model.py     ← LSTM+Attention architecture + inference
-│   │   └── loader.py         ← Model registry singleton
-│   └── utils/
-│       ├── audio.py          ← STFT, feature extraction, audio I/O
-│       ├── metrics.py        ← PESQ, STOI, Seg-SNR
-│       └── visualize.py      ← Spectrogram generation
-└── frontend/
-    ├── package.json
-    ├── public/index.html
-    └── src/
-        ├── App.jsx           ← Main app component
-        ├── index.js
-        ├── components/
-        │   ├── AudioPlayer.jsx
-        │   ├── FileUploadPanel.jsx
-        │   ├── MetricCard.jsx
-        │   ├── MicrophonePanel.jsx
-        │   ├── ModelResultPanel.jsx
-        │   ├── SpectrogramView.jsx
-        │   └── WaveformAnimation.jsx
-        ├── hooks/
-        │   ├── useEnhancement.js ← API calls
-        │   └── useMicrophone.js  ← MediaRecorder logic
-        └── utils/
-            └── theme.js          ← Colour tokens
-```
+![Audify screenshot](docs/screenshot.png)
 
----
+## Features
 
-## STEP 1 — Train Models on Google Colab
+- Upload audio (WAV, MP3, FLAC, M4A, WebM) or record live
+- Run either model, or both side by side
+- Spectrograms of the noisy and enhanced audio
+- PESQ, STOI and segmental SNR when you supply a clean reference
+- FastAPI backend with interactive docs at `/docs`
 
-1. Open [colab.research.google.com](https://colab.research.google.com)
-2. Set runtime → **GPU (T4)**
-3. Open `colab/train.py` and paste each cell in order
-4. In **CELL 2**, fill in your Kaggle username and API key
-5. Run all cells top to bottom
-6. When complete, run the Drive download cell (CELL 13)
-7. You will get these files in Google Drive:
-   - `dnn_best.keras`
-   - `lstm_best.keras`
-   - `norm_params.npz`
-   - `lstm_norm_params.npz`
+## Results
 
----
+Averages over 30 clips sampled from the VoiceBank-DEMAND test set. Higher is better.
 
-## STEP 2 — Set Up Backend
+| Model              | PESQ (WB) | STOI  | Segmental SNR |
+|--------------------|-----------|-------|---------------|
+| Noisy input        | 2.08      | 0.912 | 2.25 dB       |
+| DNN                | 2.01      | 0.912 | 3.32 dB       |
+| BiLSTM + Attention | **2.21**  | 0.910 | **3.87 dB**   |
+
+The BiLSTM is the better model. The DNN lowers the noise but does not improve PESQ.
+
+## Quick start
+
+### Docker
 
 ```bash
-# 1. Navigate to backend folder
-cd speech_enhancement/backend
-
-# 2. Create virtual environment
-python -m venv venv
-source venv/bin/activate        # Mac/Linux
-venv\Scripts\activate           # Windows
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Create saved_models folder and copy your trained models
-mkdir saved_models
-# Copy dnn_best.keras, lstm_best.keras, norm_params.npz,
-# lstm_norm_params.npz into saved_models/
-
-# 5. Start the backend
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+docker build -t audify .
+docker run --rm -p 8000:80 audify
 ```
 
-**Verify backend:**
-Open http://localhost:8000/api/v1/health — you should see:
-```json
-{"status":"ok","dnn_loaded":true,"lstm_loaded":true}
-```
+Open http://localhost:8000.
 
-**API docs:** http://localhost:8000/docs
+### Local development
 
----
-
-## STEP 3 — Set Up Frontend
+You need Python 3.11, Node.js 24 and [ffmpeg](https://ffmpeg.org).
 
 ```bash
-# 1. Navigate to frontend folder
-cd speech_enhancement/frontend
+# Terminal 1: API on http://localhost:8000
+cd backend
+python3.11 -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload
 
-# 2. Install Node dependencies
-npm install
-
-# 3. Start the React app
+# Terminal 2: UI on http://localhost:3000
+cd frontend
+npm ci
 npm start
 ```
 
-Browser opens at **http://localhost:3000**
+Run the tests with `pytest` from `backend/`.
 
----
+## Project structure
 
-## API Endpoints
-
-| Method | Endpoint            | Description                          |
-|--------|---------------------|--------------------------------------|
-| GET    | /api/v1/health      | Model loading status                 |
-| POST   | /api/v1/enhance     | Enhance uploaded .wav file           |
-| POST   | /api/v1/enhance-mic | Enhance base64 microphone audio      |
-
-### /enhance Parameters
-- `noisy_file` — required, .wav file
-- `clean_file` — optional, enables PESQ/STOI/SNR metrics
-- `model_type` — `dnn` | `lstm` | `both` (default: both)
-
----
-
-## Using the App
-
-### Upload Mode
-1. Select a noisy `.wav` file
-2. Optionally select the matching clean `.wav` (enables metrics)
-3. Choose model: **DNN** / **LSTM+Attention** / **Compare Both**
-4. Click **Enhance Speech**
-5. Listen to enhanced audio, view spectrograms, compare metrics
-
-### Microphone Mode
-1. Click **Live Microphone** tab
-2. Click **Start** and allow microphone access
-3. Speak or play audio near your mic
-4. Click **Stop & Enhance**
-5. Enhanced audio plays back immediately
-
----
-
-## Model Architectures
-
-### DNN (771 → 1024 → 512 → 257)
-- Input: 3 context frames × 257 frequency bins = 771
-- Entry: Dense(1024) + BatchNorm + ReLU + Dropout(0.2)
-- ResBlock 1: Dense(1024) × 2 + BatchNorm + Skip connection
-- Transition: Dense(512) + BatchNorm + ReLU + Dropout(0.2)
-- ResBlock 2: Dense(512) × 2 + BatchNorm + Skip connection
-- Output: Dense(257, linear)
-
-### LSTM + Attention
-- Input: Sequence of 11 frames × 257 bins
-- BiLSTM(512): processes sequence forward + backward
-- Temporal Attention: soft weights over 11 time steps
-- Dense(256) + BatchNorm + ReLU + Dropout
-- Output: Dense(257, linear)
-
----
-
-## Environment Variables (Optional)
-
-Override model paths:
-```bash
-export DNN_MODEL_PATH="path/to/dnn_best.keras"
-export LSTM_MODEL_PATH="path/to/lstm_best.keras"
-export NORM_FILE="path/to/norm_params.npz"
-export LSTM_NORM_FILE="path/to/lstm_norm_params.npz"
+```
+├── backend/
+│   ├── app/
+│   │   ├── main.py          FastAPI entry point, also serves the built UI
+│   │   ├── api/             Endpoints
+│   │   ├── models/          Architectures, inference and model loading
+│   │   └── utils/           Audio I/O, STFT, metrics, spectrograms
+│   ├── saved_models/        Trained weights and normalization statistics
+│   └── tests/
+├── frontend/                React app
+├── training/train.py        Google Colab training script
+├── Dockerfile               UI and API in one image
+└── vercel.json              Deployment config
 ```
 
----
+## API
 
-## Troubleshooting
+| Method | Endpoint              | Description                   |
+|--------|-----------------------|-------------------------------|
+| GET    | `/api/v1/health`      | Model loading status          |
+| POST   | `/api/v1/enhance`     | Enhance an uploaded file      |
+| POST   | `/api/v1/enhance-mic` | Enhance base64-encoded audio  |
 
-| Problem | Fix |
-|---------|-----|
-| Health shows `false` | Check `saved_models/` has all 4 files |
-| CORS error | Backend must be running on port 8000 |
-| `pesq` import error | `pip install pesq pystoi` inside venv |
-| Mic not working | Use http://localhost:3000 (not IP address) |
-| `ModuleNotFoundError` in Colab | Restart runtime after CELL 1 |
-| Dataset download fails | Use correct Kaggle credentials in CELL 2 |
+```bash
+curl -F "noisy_file=@noisy.wav" -F "clean_file=@clean.wav" \
+  "http://localhost:8000/api/v1/enhance?model_type=both"
+```
+
+`model_type` is `dnn`, `lstm` or `both`. `clean_file` is optional and enables the metrics.
+
+## How it works
+
+1. Resample to 16 kHz mono and compute the STFT (512-point window, 256 hop).
+2. Predict the clean log-magnitude spectrum of each frame.
+3. Combine it with the noisy phase and invert the STFT.
+
+| Model              | Input per frame       | Layers                                                                       |
+|--------------------|-----------------------|------------------------------------------------------------------------------|
+| DNN                | 3 frames × 257 bins   | Dense 1024, residual block 1024, Dense 512, residual block 512, Dense 257    |
+| BiLSTM + Attention | 11 frames × 257 bins  | BiLSTM 512, temporal attention, Dense 256, Dense 257                         |
+
+## Training
+
+Paste the cells of `training/train.py` into a Google Colab GPU notebook and add your
+Kaggle credentials in cell 2. Copy the four output files into `backend/saved_models/`.
+
+Always replace the `.npz` files together with the models. The bundled BiLSTM was trained
+on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0 and std 1.
+
+## Configuration
+
+| Variable            | Default                               | Purpose                    |
+|---------------------|---------------------------------------|----------------------------|
+| `MAX_DURATION_SEC`  | `120`                                 | Longest accepted clip      |
+| `DNN_MODEL_PATH`    | `saved_models/dnn_best.keras`         | DNN model                  |
+| `LSTM_MODEL_PATH`   | `saved_models/lstm_best.keras`        | BiLSTM model               |
+| `NORM_FILE`         | `saved_models/norm_params.npz`        | DNN normalization          |
+| `LSTM_NORM_FILE`    | `saved_models/lstm_norm_params.npz`   | BiLSTM normalization       |
+| `FRONTEND_DIR`      | `frontend/build`                      | Built UI to serve          |
+| `REACT_APP_API_URL` | `/api/v1`                             | API base URL at build time |
+
+## Version 1
+
+The original Flask app is preserved at the
+[`v1.0` tag](https://github.com/harshakhiltaylor/Audify/tree/v1.0).
+
+## License
+
+[MIT](LICENSE). The test clip comes from VoiceBank-DEMAND (CC BY 4.0).
+
+## Contact
+
+Harsh Tailor: [github.com/harshakhiltaylor](https://github.com/harshakhiltaylor)

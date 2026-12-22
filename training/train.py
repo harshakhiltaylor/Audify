@@ -406,7 +406,7 @@ def infer_lstm(y, model, mean, std):
 
 from tensorflow.keras.models import load_model
 best_dnn  = load_model(DNN_PATH)
-best_lstm = load_model(LSTM_PATH)
+best_lstm = load_model(LSTM_PATH, safe_mode=False)  # contains a Lambda layer
 
 results = {"noisy":[], "dnn":[], "lstm":[]}
 

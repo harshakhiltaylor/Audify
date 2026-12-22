@@ -12,8 +12,8 @@ from tensorflow.keras.layers import (
 )
 from tensorflow.keras.optimizers import Adam
 
-from utils.audio import (
-    compute_stft, log_magnitude, stack_context,
+from app.utils.audio import (
+    compute_stft, log_magnitude, band_limit, stack_context,
     istft_from_mag_phase, INPUT_DIM, N_BINS
 )
 
@@ -80,7 +80,7 @@ def enhance_with_dnn(y_noisy:  np.ndarray,
     → normalize → DNN → expm1 → ISTFT → enhanced waveform
     """
     mag, phase = compute_stft(y_noisy)
-    log_mag    = log_magnitude(mag)
+    log_mag    = band_limit(log_magnitude(mag))
     X          = stack_context(log_mag)
     X_norm     = (X - mean_vec) / std_vec
     Y_pred     = model.predict(X_norm, batch_size=512, verbose=0)

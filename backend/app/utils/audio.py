@@ -3,6 +3,10 @@
 # =============================================================================
 
 import io
+import os
+import subprocess
+import tempfile
+
 import numpy as np
 import scipy.signal.windows
 import librosa
@@ -17,13 +21,37 @@ N_BINS      = 257      # N_FFT // 2 + 1
 CONTEXT     = 1        # ±1 frame context
 INPUT_DIM   = (2 * CONTEXT + 1) * N_BINS   # 771
 T_SEQ       = 11       # LSTM sequence length
+CUTOFF_BIN  = 250      # bins above ~7.8 kHz were almost empty in training
 
 
 def load_audio_bytes(data: bytes) -> np.ndarray:
-    """Load raw audio bytes (wav/mp3/webm) → mono float32 at 16 kHz."""
-    with io.BytesIO(data) as buf:
-        y, _ = librosa.load(buf, sr=SAMPLE_RATE, mono=True)
+    """Load raw audio bytes (wav/mp3/webm/m4a) → mono float32 at 16 kHz."""
+    try:
+        with io.BytesIO(data) as buf:
+            y, _ = librosa.load(buf, sr=SAMPLE_RATE, mono=True)
+    except sf.LibsndfileError:
+        # libsndfile cannot read browser recordings (WebM/Opus, MP4/AAC).
+        y = _decode_with_ffmpeg(data)
+    if len(y) == 0:
+        raise ValueError("The audio is empty.")
     return y.astype(np.float32)
+
+
+def _decode_with_ffmpeg(data: bytes) -> np.ndarray:
+    """Decode any format ffmpeg understands. Raises ValueError if it cannot."""
+    # A real file, not a pipe: MP4 needs a seekable input.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "input")
+        with open(path, "wb") as f:
+            f.write(data)
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", path,
+             "-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"],
+            capture_output=True,
+        )
+    if proc.returncode != 0:
+        raise ValueError("Unsupported or corrupted audio file.")
+    return np.frombuffer(proc.stdout, dtype=np.float32)
 
 
 def load_audio_path(path: str) -> np.ndarray:
@@ -60,6 +88,18 @@ def istft_from_mag_phase(mag: np.ndarray, phase: np.ndarray,
 def log_magnitude(mag: np.ndarray) -> np.ndarray:
     """Apply log(1+x) compression."""
     return np.log1p(mag).astype(np.float32)
+
+
+def band_limit(log_mag: np.ndarray) -> np.ndarray:
+    """
+    Silence the bins next to 8 kHz.
+    The training audio was downsampled from 48 kHz, which left them almost
+    empty. Audio recorded at 16 kHz has energy there, and input this far from
+    the training data ruins the output of both models.
+    """
+    out = log_mag.copy()
+    out[CUTOFF_BIN:] = 0.0
+    return out
 
 
 def stack_context(log_mag: np.ndarray, context: int = CONTEXT) -> np.ndarray:

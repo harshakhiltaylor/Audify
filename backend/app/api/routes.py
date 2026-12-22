@@ -3,20 +3,28 @@
 # =============================================================================
 
 import base64
+import json
+import os
 import traceback
+from typing import Literal
 
 from fastapi import APIRouter, File, UploadFile, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from models.loader    import registry
-from models.dnn_model  import enhance_with_dnn
-from models.lstm_model import enhance_with_lstm
-from utils.audio      import load_audio_bytes, audio_to_b64
-from utils.metrics    import compute_all_metrics
-from utils.visualize  import spectrogram_to_b64, comparison_plot_to_b64
+from app.models.loader    import registry
+from app.models.dnn_model  import enhance_with_dnn
+from app.models.lstm_model import enhance_with_lstm
+from app.utils.audio      import load_audio_bytes, audio_to_b64, SAMPLE_RATE
+from app.utils.metrics    import compute_all_metrics
+from app.utils.visualize  import spectrogram_to_b64, comparison_plot_to_b64
 
 router = APIRouter()
+
+ModelType = Literal["dnn", "lstm", "both"]
+
+# Longest clip accepted, in seconds. Keeps memory and response time bounded.
+MAX_DURATION_SEC = float(os.getenv("MAX_DURATION_SEC", "120"))
 
 
 # ── Health check ──────────────────────────────────────────────────────────────
@@ -35,7 +43,7 @@ async def health():
 async def enhance_file(
     noisy_file:  UploadFile = File(...,  description="Noisy speech WAV"),
     clean_file:  UploadFile = File(None, description="Clean reference WAV (optional)"),
-    model_type:  str        = Query("both", description="dnn | lstm | both"),
+    model_type:  ModelType  = Query("both", description="dnn | lstm | both"),
 ):
     """
     Enhance a noisy speech file.
@@ -58,10 +66,12 @@ async def enhance_file(
 
         response = _build_response(y_noisy, y_clean, model_type,
                                     filename=noisy_file.filename)
-        return JSONResponse(content=response)
+        return _stream_json(response)
 
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(500, str(e))
@@ -70,7 +80,7 @@ async def enhance_file(
 # ── Microphone enhancement ────────────────────────────────────────────────────
 class MicPayload(BaseModel):
     audio_b64:  str
-    model_type: str = "both"
+    model_type: ModelType = "both"
 
 
 @router.post("/enhance-mic", tags=["Enhancement"])
@@ -85,9 +95,11 @@ async def enhance_mic(payload: MicPayload):
         y_noisy = load_audio_bytes(raw)
         response = _build_response(y_noisy, None, payload.model_type,
                                     filename="microphone_recording")
-        return JSONResponse(content=response)
+        return _stream_json(response)
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(500, str(e))
@@ -101,8 +113,19 @@ def _check_models(model_type: str):
         raise HTTPException(503, "LSTM model not loaded.")
 
 
+def _stream_json(payload: dict, chunk_size: int = 256 * 1024) -> StreamingResponse:
+    """Send JSON in chunks: serverless hosts cap the size of buffered bodies."""
+    body = json.dumps(payload).encode("utf-8")
+    chunks = (body[i:i + chunk_size] for i in range(0, len(body), chunk_size))
+    return StreamingResponse(chunks, media_type="application/json")
+
+
 def _build_response(y_noisy, y_clean, model_type, filename="") -> dict:
-    from utils.audio import SAMPLE_RATE
+    duration = len(y_noisy) / SAMPLE_RATE
+    if duration > MAX_DURATION_SEC:
+        raise HTTPException(
+            413, f"Audio is {duration:.0f}s long; the limit is {MAX_DURATION_SEC:.0f}s."
+        )
 
     res = {
         "filename":               filename,

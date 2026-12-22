@@ -1,0 +1,13 @@
+.git
+.github
+.vercel
+**/.DS_Store
+**/__pycache__
+**/.pytest_cache
+**/venv
+**/.venv
+**/node_modules
+frontend/build
+backend/tests
+training
+docs

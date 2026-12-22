@@ -1,8 +1,9 @@
 // components/FileUploadPanel.jsx
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { C } from "../utils/theme";
 
 function FilePicker({ label, inputRef, accept }) {
+  const [fileName, setFileName] = useState("");
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{
@@ -11,6 +12,7 @@ function FilePicker({ label, inputRef, accept }) {
       }}>{label}</div>
       <input
         ref={inputRef} type="file" accept={accept}
+        onChange={e => setFileName(e.target.files?.[0]?.name || "")}
         style={{ display: "none" }} id={`file-${label}`}
       />
       <label htmlFor={`file-${label}`} style={{
@@ -20,7 +22,7 @@ function FilePicker({ label, inputRef, accept }) {
         color: C.muted, fontSize: 13, transition: "border-color 0.2s",
       }}>
         <span style={{ fontSize: 18 }}>📂</span>
-        <span>Click to select .wav file</span>
+        <span>{fileName || "Click to select an audio file"}</span>
       </label>
     </div>
   );

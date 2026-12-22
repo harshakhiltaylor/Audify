@@ -1,6 +1,17 @@
 // hooks/useMicrophone.js
 import { useState, useRef, useCallback } from "react";
 
+// Safari records MP4/AAC, other browsers WebM/Opus.
+const pickMimeType = () =>
+  ["audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+
+const blobToBase64 = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload  = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
 export function useMicrophone() {
   const [recording, setRecording] = useState(false);
   const [seconds,   setSeconds]   = useState(0);
@@ -14,7 +25,7 @@ export function useMicrophone() {
     setMicError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr     = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const mr     = new MediaRecorder(stream, { mimeType: pickMimeType() });
       chunksRef.current = [];
       mr.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.start(100);
@@ -34,10 +45,8 @@ export function useMicrophone() {
       if (!mr) { resolve(null); return; }
       mr.onstop = async () => {
         mr.stream.getTracks().forEach(t => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        const ab   = await blob.arrayBuffer();
-        const b64  = btoa(String.fromCharCode(...new Uint8Array(ab)));
-        resolve(b64);
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType });
+        resolve(await blobToBase64(blob));
       };
       mr.stop();
     });

@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { About } from "@/components/about"
 import { InputPanel, type Submit } from "@/components/input-panel"
 import { Processing } from "@/components/processing"
 import { ResultView } from "@/components/result-view"
 import { ShaderBackground } from "@/components/ui/grain-gradient"
-import { enhance, type Result } from "@/lib/api"
+import { enhance, type Result, wakeServer } from "@/lib/api"
 
 const REPO = "https://github.com/harshakhiltaylor/Audify"
 
@@ -18,6 +18,8 @@ export default function App() {
   // The background's grain stands for the noise: it clears on enhanced versions.
   const [noise, setNoise] = useState(1)
   const requestRef = useRef<AbortController | null>(null)
+
+  useEffect(wakeServer, [])
 
   const reset = useCallback((error: string | null = null) => {
     requestRef.current?.abort()

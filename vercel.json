@@ -1,7 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "audify": { "runtime": "container", "root": ".", "entrypoint": "Dockerfile" }
+    "ui": { "root": "frontend", "framework": "vite", "outputDirectory": "build" },
+    "api": { "runtime": "container", "root": ".", "entrypoint": "Dockerfile" }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": { "service": "audify" } }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(docs|openapi.json)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "ui" } }
+  ]
 }

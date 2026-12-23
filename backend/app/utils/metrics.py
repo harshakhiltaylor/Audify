@@ -28,6 +28,23 @@ def segmental_snr(clean: np.ndarray, enhanced: np.ndarray,
     return float(np.mean(vals)) if len(vals) > 0 else 0.0
 
 
+def mean_pesq(clean: np.ndarray, others: list, sr: int, max_sec: int = 30) -> list:
+    """
+    Wideband PESQ of each signal against the clean one, averaged over parts.
+
+    The pesq library has fixed-size buffers for about 50 phrases and crashes the
+    whole process when a long recording holds more.
+    """
+    parts  = np.array_split(np.arange(len(clean)), int(np.ceil(len(clean) / (max_sec * sr))))
+    scores = []
+    for part in parts:
+        try:
+            scores.append([float(pesq(sr, clean[part], y[part], "wb")) for y in others])
+        except Exception:
+            continue   # nothing is said in this part
+    return list(np.mean(scores, axis=0)) if scores else [0.0] * len(others)
+
+
 def compute_all_metrics(y_clean:    np.ndarray,
                          y_noisy:    np.ndarray,
                          y_enhanced: np.ndarray,
@@ -43,11 +60,7 @@ def compute_all_metrics(y_clean:    np.ndarray,
     y_enhanced = y_enhanced[:n]
 
     # PESQ
-    try:
-        pn = float(pesq(sr, y_clean, y_noisy,    "wb"))
-        pe = float(pesq(sr, y_clean, y_enhanced, "wb"))
-    except Exception:
-        pn = pe = 0.0
+    pn, pe = map(float, mean_pesq(y_clean, [y_noisy, y_enhanced], sr))
 
     # STOI
     try:

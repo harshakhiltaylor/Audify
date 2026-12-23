@@ -5,11 +5,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Audify removes background noise from speech in the browser. Upload a clip or record
-from your microphone, then compare two neural networks trained on VoiceBank-DEMAND:
-a residual DNN and a BiLSTM with temporal attention.
+from your microphone, then switch between two neural networks while it plays: a residual
+DNN and a BiLSTM with temporal attention, both trained on VoiceBank-DEMAND.
 
-**Live demo: [audify-ecru.vercel.app](https://audify-ecru.vercel.app)** (uploads up to 4.5 MB;
-the first request after idle time takes about 10 seconds)
+**Live demo: [audify-ecru.vercel.app](https://audify-ecru.vercel.app)** (the first request
+after idle time takes about 10 seconds)
 
 ![Audify screenshot](docs/screenshot.png)
 
@@ -17,7 +17,9 @@ the first request after idle time takes about 10 seconds)
 
 - Upload audio (WAV, MP3, FLAC, M4A, WebM) or record live
 - Run either model, or both side by side
-- Spectrograms of the noisy and enhanced audio
+- Synced playback: switch versions without losing your place
+- Spectrograms drawn in the browser
+- Built-in sample clips
 - PESQ, STOI and segmental SNR when you supply a clean reference
 - FastAPI backend with interactive docs at `/docs`
 
@@ -58,10 +60,10 @@ uvicorn app.main:app --reload
 # Terminal 2: UI on http://localhost:3000
 cd frontend
 npm ci
-npm start
+npm run dev
 ```
 
-Run the tests with `pytest` from `backend/`.
+Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 
 ## Project structure
 
@@ -74,7 +76,12 @@ Run the tests with `pytest` from `backend/`.
 │   │   └── utils/           Audio I/O, STFT, metrics, spectrograms
 │   ├── saved_models/        Trained weights and normalization statistics
 │   └── tests/
-├── frontend/                React app
+├── frontend/
+│   └── src/
+│       ├── components/      Page sections
+│       ├── components/ui/   Shared UI in shadcn layout
+│       ├── hooks/           Synced playback and recording
+│       └── lib/             API client, WAV and spectrogram code
 ├── training/train.py        Google Colab training script
 ├── Dockerfile               UI and API in one image
 └── vercel.json              Deployment config
@@ -94,6 +101,7 @@ curl -F "noisy_file=@noisy.wav" -F "clean_file=@clean.wav" \
 ```
 
 `model_type` is `dnn`, `lstm` or `both`. `clean_file` is optional and enables the metrics.
+Add `plots=false` to leave out the spectrogram images.
 
 ## How it works
 
@@ -124,7 +132,7 @@ on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0
 | `NORM_FILE`         | `saved_models/norm_params.npz`        | DNN normalization          |
 | `LSTM_NORM_FILE`    | `saved_models/lstm_norm_params.npz`   | BiLSTM normalization       |
 | `FRONTEND_DIR`      | `frontend/build`                      | Built UI to serve          |
-| `REACT_APP_API_URL` | `/api/v1`                             | API base URL at build time |
+| `VITE_API_URL`      | `/api/v1`                             | API base URL at build time |
 
 ## Version 1
 
@@ -133,7 +141,8 @@ The original Flask app is preserved at the
 
 ## License
 
-[MIT](LICENSE). The test clip comes from VoiceBank-DEMAND (CC BY 4.0).
+[MIT](LICENSE). The test and sample clips come from VoiceBank-DEMAND (CC BY 4.0).
+The background is adapted from [Paper Shaders](https://shaders.paper.design/grain-gradient) (Apache-2.0).
 
 ## Contact
 

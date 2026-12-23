@@ -88,6 +88,14 @@ def test_browser_recordings_are_accepted(client, noisy, tmp_path, fmt, codec):
     assert r.status_code == 200
 
 
+def test_plots_can_be_left_out(client, noisy):
+    files = {"noisy_file": ("n.wav", wav(noisy))}
+    full = client.post("/api/v1/enhance?model_type=dnn", files=files).json()
+    lean = client.post("/api/v1/enhance?model_type=dnn&plots=false", files=files).json()
+    assert "spectrogram_b64" in full["dnn"] and "noisy_spectrogram_b64" in full
+    assert "spectrogram_b64" not in lean["dnn"] and "noisy_spectrogram_b64" not in lean
+
+
 def test_bad_input_is_rejected(client):
     files = {"noisy_file": ("n.wav", b"not audio")}
     assert client.post("/api/v1/enhance", files=files).status_code == 400

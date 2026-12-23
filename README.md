@@ -9,7 +9,7 @@ from your microphone, then switch between two neural networks while it plays: a 
 DNN and a BiLSTM with temporal attention, both trained on VoiceBank-DEMAND.
 
 **Live demo: [audify-ecru.vercel.app](https://audify-ecru.vercel.app)** (the first request
-after idle time takes about 10 seconds)
+after idle time takes about 5 seconds)
 
 ![Audify screenshot](docs/screenshot.png)
 

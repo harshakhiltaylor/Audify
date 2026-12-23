@@ -66,6 +66,24 @@ def test_both_models_improve_real_speech(client):
         assert m["stoi_enhanced"] > m["stoi_noisy"] - 0.05, model
 
 
+def test_quiet_recordings_are_enhanced_equally_well(client):
+    """Microphone recordings are often much quieter than the training audio."""
+    def stoi(gain):
+        files = {f"{k}_file": (f"{k}.wav", wav(load_audio_bytes((DATA / f"{k}.wav").read_bytes()) * gain))
+                 for k in ("noisy", "clean")}
+        r = client.post("/api/v1/enhance?plots=false", files=files).json()
+        return [r[m]["metrics"]["stoi_enhanced"] for m in ("dnn", "lstm")]
+
+    assert stoi(0.15) == pytest.approx(stoi(1.0), abs=0.03)
+
+
+def test_silence_stays_silent(client):
+    files = {"noisy_file": ("n.wav", wav(np.zeros(SAMPLE_RATE, dtype=np.float32)))}
+    r = client.post("/api/v1/enhance?plots=false", files=files).json()
+    for model in ("dnn", "lstm"):
+        assert np.abs(load_audio_bytes(base64.b64decode(r[model]["audio_b64"]))).max() < 1e-3
+
+
 def test_audio_recorded_at_16khz_is_enhanced(client):
     """Noise next to 8 kHz is absent from the training data and must not break the models."""
     clean = load_audio_bytes((DATA / "clean.wav").read_bytes())

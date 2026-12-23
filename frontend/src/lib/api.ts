@@ -6,6 +6,11 @@ const API_BASE = import.meta.env.VITE_API_URL ?? "/api/v1"
 const MAX_UPLOAD_BYTES = 4_300_000
 export const MAX_SECONDS = 120
 
+/** Start the server while the visitor is still choosing a recording. */
+export function wakeServer() {
+  fetch(`${API_BASE}/health`).catch(() => {})
+}
+
 export type ModelChoice = "both" | "lstm" | "dnn"
 export type ModelId = "lstm" | "dnn"
 

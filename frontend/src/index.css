@@ -47,6 +47,10 @@
 }
 
 @layer base {
+  /* Without this, scrolling past the top shows a bare strip above the hero. */
+  html {
+    overscroll-behavior-y: none;
+  }
   * {
     @apply border-border;
   }

@@ -22,8 +22,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR   = BACKEND_DIR / "saved_models"
 
 # ── Model file paths (override via env vars) ──────────────────────────────────
-DNN_MODEL_PATH  = os.getenv("DNN_MODEL_PATH",  str(MODEL_DIR / "dnn_best.keras"))
-LSTM_MODEL_PATH = os.getenv("LSTM_MODEL_PATH", str(MODEL_DIR / "lstm_best.keras"))
+DNN_MODEL_PATH  = os.getenv("DNN_MODEL_PATH",  str(MODEL_DIR / "dnn_best.onnx"))
+LSTM_MODEL_PATH = os.getenv("LSTM_MODEL_PATH", str(MODEL_DIR / "lstm_best.onnx"))
 NORM_FILE       = os.getenv("NORM_FILE",        str(MODEL_DIR / "norm_params.npz"))
 LSTM_NORM_FILE  = os.getenv("LSTM_NORM_FILE",   str(MODEL_DIR / "lstm_norm_params.npz"))
 

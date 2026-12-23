@@ -4,7 +4,7 @@ import { LevelMeter } from "@/components/level-meter"
 import { Button } from "@/components/ui/button"
 import { Segmented } from "@/components/ui/segmented"
 import { useRecorder } from "@/hooks/use-recorder"
-import { MAX_SECONDS, type ModelChoice } from "@/lib/api"
+import { MAX_SECONDS, type ModelChoice, wakeServer } from "@/lib/api"
 import { cn, formatTime } from "@/lib/utils"
 
 export type Submit = (noisy: File, clean: File | undefined, model: ModelChoice) => void
@@ -109,7 +109,8 @@ export function InputPanel({
 
   const changeNoisy = (file?: File) => {
     setNoisy(file)
-    if (!file) setClean(undefined)
+    if (file) wakeServer()
+    else setClean(undefined)
     onError(null)
   }
 
@@ -195,7 +196,10 @@ export function InputPanel({
             <Square className="fill-current" /> Stop and remove the noise
           </Button>
         ) : (
-          <Button size="lg" className="w-full" onClick={recorder.start}>
+          <Button size="lg" className="w-full" onClick={() => {
+              wakeServer()
+              void recorder.start()
+            }}>
             <Mic /> Start recording
           </Button>
         )}

@@ -2,6 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { Version } from "@/lib/api"
 import { SAMPLE_RATE } from "@/lib/audio"
 
+/** Quiet recordings play up to this many times louder, every version alike. */
+const MAX_BOOST = 5
+
+function playbackBoost(versions: Version[]) {
+  let peak = 0
+  for (const v of versions) for (const s of v.samples) peak = Math.max(peak, Math.abs(s))
+  return peak > 0 ? Math.min(MAX_BOOST, Math.max(1, 0.9 / peak)) : 1
+}
+
 interface Playback {
   gains: Map<string, GainNode>
   startedAt: number
@@ -31,6 +40,9 @@ export function usePlayer(versions: Version[], active: string, duration: number)
       const ctx = (ctxRef.current ??= new AudioContext())
       void ctx.resume()
       const gains = new Map<string, GainNode>()
+      const master = ctx.createGain()
+      master.gain.value = playbackBoost(versions)
+      master.connect(ctx.destination)
       const sources = versions.map((v) => {
         const buffer = ctx.createBuffer(1, v.samples.length, SAMPLE_RATE)
         buffer.copyToChannel(v.samples, 0)
@@ -38,7 +50,7 @@ export function usePlayer(versions: Version[], active: string, duration: number)
         gain.gain.value = v.id === activeRef.current ? 1 : 0
         const source = ctx.createBufferSource()
         source.buffer = buffer
-        source.connect(gain).connect(ctx.destination)
+        source.connect(gain).connect(master)
         source.start(0, offset)
         gains.set(v.id, gain)
         return source

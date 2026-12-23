@@ -1,7 +1,7 @@
 const STEPS = [
   {
     title: "Slice",
-    body: "Your recording becomes 16 kHz mono and is cut into overlapping 32 millisecond frames.",
+    body: "Your recording becomes 16 kHz mono, is brought to an even volume, and is cut into overlapping 32 millisecond frames.",
   },
   {
     title: "Predict",
@@ -15,8 +15,8 @@ const STEPS = [
 
 const RESULTS = [
   { name: "Original", pesq: "2.08", stoi: "0.91", snr: "2.2 dB" },
-  { name: "DNN", pesq: "2.01", stoi: "0.91", snr: "3.3 dB" },
-  { name: "BiLSTM", pesq: "2.21", stoi: "0.91", snr: "3.9 dB", best: true },
+  { name: "DNN", pesq: "2.23", stoi: "0.92", snr: "3.4 dB" },
+  { name: "BiLSTM", pesq: "2.40", stoi: "0.92", snr: "4.0 dB", best: true },
 ]
 
 export function About() {
@@ -46,8 +46,8 @@ export function About() {
           </h2>
           <p className="mt-5 max-w-prose leading-relaxed text-muted-foreground">
             Start with the BiLSTM. Across 30 test clips it gave the best sound quality and the strongest noise
-            reduction. The DNN also lowers the noise, but its average sound quality drops slightly. Both help most when
-            the noise is strong. A recording that is already clean can lose some quality.
+            reduction. The DNN comes close behind. Both work best on steady background noise. Sudden clicks and
+            taps are only partly removed, and a recording that is already clean can lose some quality.
           </p>
         </div>
         <div>

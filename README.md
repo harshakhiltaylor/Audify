@@ -30,10 +30,11 @@ Averages over 30 clips sampled from the VoiceBank-DEMAND test set. Higher is bet
 | Model              | PESQ (WB) | STOI  | Segmental SNR |
 |--------------------|-----------|-------|---------------|
 | Noisy input        | 2.08      | 0.912 | 2.25 dB       |
-| DNN                | 2.01      | 0.912 | 3.32 dB       |
-| BiLSTM + Attention | **2.21**  | 0.910 | **3.87 dB**   |
+| DNN                | 2.23      | 0.917 | 3.36 dB       |
+| BiLSTM + Attention | **2.40**  | 0.915 | **3.98 dB**   |
 
-The BiLSTM is the better model. The DNN lowers the noise but does not improve PESQ.
+The BiLSTM is the better model. Both work best on steady background noise. Sudden sounds such
+as clicks and taps are only partly removed.
 
 ## Quick start
 
@@ -108,8 +109,9 @@ Add `plots=false` to leave out the spectrogram images.
 
 ## How it works
 
-1. Resample to 16 kHz mono and compute the STFT (512-point window, 256 hop).
-2. Predict the clean log-magnitude spectrum of each frame.
+1. Resample to 16 kHz mono, match the volume of the training data, and compute the STFT
+   (512-point window, 256 hop).
+2. Predict the clean log-magnitude spectrum of each frame, never louder than the input.
 3. Combine it with the noisy phase and invert the STFT.
 
 | Model              | Input per frame       | Layers                                                                       |

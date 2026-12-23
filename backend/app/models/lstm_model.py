@@ -7,27 +7,16 @@
 import numpy as np
 import onnxruntime as ort
 
+from app.models.pipeline import enhance
 from app.models.runtime import run_model
-from app.utils.audio import (
-    compute_stft, log_magnitude, band_limit, build_lstm_sequences,
-    istft_from_mag_phase
-)
+from app.utils.audio import build_lstm_sequences
 
 
-# ── Inference ──────────────────────────────────────────────────────────────────
 def enhance_with_lstm(y_noisy:   np.ndarray,
                        model:     ort.InferenceSession,
                        lstm_mean: np.ndarray,
                        lstm_std:  np.ndarray) -> np.ndarray:
-    """
-    Full LSTM inference pipeline.
-    noisy waveform → STFT → log-mag → sliding windows
-    → normalize → LSTM → expm1 → ISTFT → enhanced waveform
-    """
-    mag, phase = compute_stft(y_noisy)
-    log_mag    = band_limit(log_magnitude(mag))
-    X_seq      = build_lstm_sequences(log_mag)
-    X_norm     = (X_seq - lstm_mean) / lstm_std
-    Y_pred     = run_model(model, X_norm)
-    enh_mag    = np.expm1(np.clip(Y_pred.T, 0, None)).astype(np.float32)
-    return istft_from_mag_phase(enh_mag, phase, length=len(y_noisy))
+    """Enhance a waveform. The model sees normalized 11-frame sequences."""
+    return enhance(y_noisy, lambda log_mag: run_model(
+        model, (build_lstm_sequences(log_mag) - lstm_mean) / lstm_std
+    ))

@@ -71,7 +71,7 @@ export default function App() {
               <div className="px-2 sm:px-0">
                 <h1 className="font-wide text-[clamp(2.6rem,6.2vw,4.9rem)]">Take the noise out of speech</h1>
                 <p className="mt-6 max-w-md text-lg leading-relaxed text-foreground/90">
-                  Give Audify a noisy recording. Two neural networks clean it, and you switch between them while it
+                  Give Audify a noisy recording. Three neural networks clean it, and you switch between them while it
                   plays to hear the difference.
                 </p>
               </div>

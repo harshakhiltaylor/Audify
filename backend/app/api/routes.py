@@ -15,13 +15,14 @@ from pydantic import BaseModel
 from app.models.loader    import registry
 from app.models.dnn_model  import enhance_with_dnn
 from app.models.lstm_model import enhance_with_lstm
+from app.models.bilstm_v2 import enhance_with_bilstm_v2
 from app.utils.audio      import load_audio_bytes, audio_to_b64, SAMPLE_RATE
 from app.utils.metrics    import compute_all_metrics
 from app.utils.visualize  import spectrogram_to_b64, comparison_plot_to_b64
 
 router = APIRouter()
 
-ModelType = Literal["dnn", "lstm", "both"]
+ModelType = Literal["v2", "dnn", "lstm", "both", "all"]
 
 # Longest clip accepted, in seconds. Keeps memory and response time bounded.
 MAX_DURATION_SEC = float(os.getenv("MAX_DURATION_SEC", "120"))
@@ -35,6 +36,7 @@ async def health():
         "status":      "ok" if registry.ready else "partial",
         "dnn_loaded":  registry.dnn_ready,
         "lstm_loaded": registry.lstm_ready,
+        "v2_loaded":   registry.v2_ready,
     }
 
 
@@ -43,7 +45,7 @@ async def health():
 async def enhance_file(
     noisy_file:  UploadFile = File(...,  description="Noisy speech WAV"),
     clean_file:  UploadFile = File(None, description="Clean reference WAV (optional)"),
-    model_type:  ModelType  = Query("both", description="dnn | lstm | both"),
+    model_type:  ModelType  = Query("both", description="v2 | dnn | lstm | both (dnn and lstm) | all"),
     plots:       bool       = Query(True, description="Include spectrogram images"),
 ):
     """
@@ -110,9 +112,11 @@ async def enhance_mic(payload: MicPayload):
 
 # ── Shared response builder ───────────────────────────────────────────────────
 def _check_models(model_type: str):
-    if model_type in ("dnn", "both") and not registry.dnn_ready:
+    if model_type in ("v2", "all") and not registry.v2_ready:
+        raise HTTPException(503, "BiLSTM v2 model not loaded.")
+    if model_type in ("dnn", "both", "all") and not registry.dnn_ready:
         raise HTTPException(503, "DNN model not loaded.")
-    if model_type in ("lstm", "both") and not registry.lstm_ready:
+    if model_type in ("lstm", "both", "all") and not registry.lstm_ready:
         raise HTTPException(503, "LSTM model not loaded.")
 
 
@@ -138,8 +142,24 @@ def _build_response(y_noisy, y_clean, model_type, filename="", plots=True) -> di
     if plots:
         res["noisy_spectrogram_b64"] = spectrogram_to_b64(y_noisy, "Noisy Input")
 
+    # ── BiLSTM v2 ────────────────────────────────────────────────────────────
+    if model_type in ("v2", "all"):
+        y_v2  = enhance_with_bilstm_v2(y_noisy, registry.v2_model)
+        entry = {
+            "audio_b64":       audio_to_b64(y_v2),
+        }
+        if plots:
+            entry["spectrogram_b64"] = spectrogram_to_b64(y_v2, "Enhanced — BiLSTM v2")
+        if y_clean is not None:
+            entry["metrics"] = compute_all_metrics(y_clean, y_noisy, y_v2)
+            if plots:
+                entry["comparison_b64"] = comparison_plot_to_b64(
+                    y_noisy, y_v2, y_clean, "BiLSTM v2"
+                )
+        res["v2"] = entry
+
     # ── DNN ──────────────────────────────────────────────────────────────────
-    if model_type in ("dnn", "both"):
+    if model_type in ("dnn", "both", "all"):
         y_dnn = enhance_with_dnn(
             y_noisy, registry.dnn_model,
             registry.mean_vec, registry.std_vec
@@ -158,7 +178,7 @@ def _build_response(y_noisy, y_clean, model_type, filename="", plots=True) -> di
         res["dnn"] = entry
 
     # ── LSTM ─────────────────────────────────────────────────────────────────
-    if model_type in ("lstm", "both"):
+    if model_type in ("lstm", "both", "all"):
         y_lstm = enhance_with_lstm(
             y_noisy, registry.lstm_model,
             registry.lstm_mean, registry.lstm_std

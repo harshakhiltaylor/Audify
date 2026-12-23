@@ -12,6 +12,10 @@ def load_session(path: str) -> ort.InferenceSession:
     options = ort.SessionOptions()
     # Idle threads would burn the CPU quota of a small container.
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    # Give memory back after each run instead of keeping the largest block ever
+    # needed: the models share a 2 GB container.
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
     return ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
 

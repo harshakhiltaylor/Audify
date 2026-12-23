@@ -5,19 +5,29 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Audify removes background noise from speech in the browser. Upload a clip or record
-from your microphone, then switch between two neural networks while it plays: a residual
-DNN and a BiLSTM with temporal attention, both trained on VoiceBank-DEMAND.
+from your microphone, then switch between three neural networks while it plays:
+a residual DNN, a BiLSTM with temporal attention, and BiLSTM v2, which predicts a complex mask.
+All three were trained for this project.
 
 **Live demo: [audify-ecru.vercel.app](https://audify-ecru.vercel.app)** (the first request
 after idle time takes about 5 seconds)
 
-![Audify screenshot](docs/screenshot.png)
+![Audify playing a cleaned recording, with its spectrogram and quality scores](docs/result.jpg)
+
+<details>
+<summary>Start page</summary>
+
+![Audify start page with upload, recording and sample clips](docs/home.jpg)
+
+</details>
 
 ## Features
 
 - Upload audio (WAV, MP3, FLAC, M4A, WebM) or record live
-- Run either model, or both side by side
+- Run one model, or all three side by side
 - Synced playback: switch versions without losing your place
+- Quiet recordings are matched to the volume the models were trained on
+- BiLSTM v2 keeps the original 20 dB below its result, so quiet words are not lost
 - Spectrograms drawn in the browser
 - Built-in sample clips
 - PESQ, STOI and segmental SNR when you supply a clean reference
@@ -25,16 +35,17 @@ after idle time takes about 5 seconds)
 
 ## Results
 
-Averages over 30 clips sampled from the VoiceBank-DEMAND test set. Higher is better.
+Averages over 200 clips sampled from the VoiceBank-DEMAND test set. Higher is better.
 
 | Model              | PESQ (WB) | STOI  | Segmental SNR |
 |--------------------|-----------|-------|---------------|
-| Noisy input        | 2.08      | 0.912 | 2.25 dB       |
-| DNN                | 2.23      | 0.917 | 3.36 dB       |
-| BiLSTM + Attention | **2.40**  | 0.915 | **3.98 dB**   |
+| Noisy input        | 1.95      | 0.917 | 1.19 dB       |
+| DNN                | 2.17      | 0.921 | 3.25 dB       |
+| BiLSTM + Attention | 2.39      | 0.920 | 3.97 dB       |
+| BiLSTM v2          | **2.79**  | **0.941** | **8.81 dB** |
 
-The BiLSTM is the better model. Both work best on steady background noise. Sudden sounds such
-as clicks and taps are only partly removed.
+BiLSTM v2 is the best model. It also handles low rumble, taps and dull microphones better than
+the other two. A soft voice under loud taps can still come out faint.
 
 ## Quick start
 
@@ -73,8 +84,9 @@ Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 │   ├── app/
 │   │   ├── main.py          FastAPI entry point, also serves the built UI
 │   │   ├── api/             Endpoints
-│   │   ├── models/          Architectures, inference and model loading
-│   │   └── utils/           Audio I/O, STFT, metrics, spectrograms
+│   │   ├── models/          Volume matching, inference and model loading
+│   │   ├── utils/           Audio I/O, STFT, metrics, spectrograms
+│   │   └── warmup.py        Fills the compile cache during the image build
 │   ├── saved_models/        ONNX models and normalization statistics
 │   └── tests/
 ├── frontend/
@@ -86,7 +98,9 @@ Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 ├── training/
 │   ├── train.py             Google Colab training script
 │   ├── export_onnx.py       Converts the Keras checkpoints for the backend
-│   └── checkpoints/         Trained Keras models
+│   ├── checkpoints/         Trained Keras models
+│   └── v2/                  BiLSTM v2 in PyTorch: data, training, export
+├── docs/                    Screenshots
 ├── Dockerfile               UI and API in one image
 └── vercel.json              Deployment: UI on the CDN, API in the container
 ```
@@ -101,10 +115,10 @@ Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 
 ```bash
 curl -F "noisy_file=@noisy.wav" -F "clean_file=@clean.wav" \
-  "http://localhost:8000/api/v1/enhance?model_type=both"
+  "http://localhost:8000/api/v1/enhance?model_type=all"
 ```
 
-`model_type` is `dnn`, `lstm` or `both`. `clean_file` is optional and enables the metrics.
+`model_type` is `v2`, `dnn`, `lstm`, `both` (`dnn` and `lstm`, the default) or `all`. `clean_file` is optional and enables the metrics.
 Add `plots=false` to leave out the spectrogram images.
 
 ## How it works
@@ -114,12 +128,18 @@ Add `plots=false` to leave out the spectrogram images.
 2. Predict the clean log-magnitude spectrum of each frame, never louder than the input.
 3. Combine it with the noisy phase and invert the STFT.
 
+BiLSTM v2 works differently. It removes rumble below 80 Hz, reads up to 14 seconds at once, and
+predicts a complex mask that corrects phase as well as magnitude.
+
 | Model              | Input per frame       | Layers                                                                       |
 |--------------------|-----------------------|------------------------------------------------------------------------------|
 | DNN                | 3 frames × 257 bins   | Dense 1024, residual block 1024, Dense 512, residual block 512, Dense 257    |
 | BiLSTM + Attention | 11 frames × 257 bins  | BiLSTM 512, temporal attention, Dense 256, Dense 257                         |
+| BiLSTM v2          | Whole STFT, 257 bins  | 3 convolutions, 2 blocks of BiLSTM over frequency and time, 3 deconvolutions |
 
 ## Training
+
+### Current models
 
 Paste the cells of `training/train.py` into a Google Colab GPU notebook and add your
 Kaggle credentials in cell 2. Then:
@@ -131,6 +151,45 @@ Kaggle credentials in cell 2. Then:
 Always replace the `.npz` files together with the models. The bundled BiLSTM was trained
 on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0 and std 1.
 
+### BiLSTM v2
+
+The training data mixes VoiceBank-DEMAND with everyday noises, simulated room echo, taps, rumble,
+muffled voices, whispers and level changes.
+
+```bash
+pip install torch numpy pyarrow soundfile pyroomacoustics
+
+# VoiceBank-DEMAND at 16 kHz (2.3 GB)
+mkdir -p dataset/vb
+for f in test-00000-of-00001 train-0000{0..4}-of-00005; do
+  curl -fL -o dataset/vb/$f.parquet \
+    https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k/resolve/main/data/$f.parquet
+done
+
+# Noise recordings from MS-SNSD
+git clone --depth 1 https://github.com/microsoft/MS-SNSD dataset/snsd
+
+python training/v2/data.py     # decode the audio and simulate rooms
+python training/v2/train.py    # about 3 hours on an Apple M5
+
+# Fine-tune, then convert for the backend
+python training/v2/train.py --name bilstm-v2.1 --init bilstm-v2 --steps 7000 --lr 5e-4
+pip install onnx && python training/v2/export_onnx.py
+```
+
+Training saves its state every 500 steps to `dataset/runs/`. Run the same command again to resume.
+The published model's first run used an earlier noise mix that still contained some voices, so a
+new run will give slightly different scores.
+
+## Deployment
+
+The live site runs on [Vercel Services](https://vercel.com/docs/services), configured in
+`vercel.json`. The CDN serves the UI, and the API runs as a container built from the
+`Dockerfile`. Every push to `main` deploys to production, and pull requests get a preview.
+
+Vercel limits request bodies to 4.5 MB. The container stops after 5 idle minutes, so the next
+request takes a few seconds longer.
+
 ## Configuration
 
 | Variable            | Default                               | Purpose                    |
@@ -138,6 +197,7 @@ on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0
 | `MAX_DURATION_SEC`  | `120`                                 | Longest accepted clip      |
 | `DNN_MODEL_PATH`    | `saved_models/dnn_best.onnx`          | DNN model                  |
 | `LSTM_MODEL_PATH`   | `saved_models/lstm_best.onnx`         | BiLSTM model               |
+| `V2_MODEL_PATH`     | `saved_models/bilstm_v2.onnx`         | BiLSTM v2 model            |
 | `NORM_FILE`         | `saved_models/norm_params.npz`        | DNN normalization          |
 | `LSTM_NORM_FILE`    | `saved_models/lstm_norm_params.npz`   | BiLSTM normalization       |
 | `FRONTEND_DIR`      | `frontend/build`                      | Built UI to serve          |

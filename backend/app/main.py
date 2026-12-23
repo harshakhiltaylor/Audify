@@ -24,6 +24,7 @@ MODEL_DIR   = BACKEND_DIR / "saved_models"
 # ── Model file paths (override via env vars) ──────────────────────────────────
 DNN_MODEL_PATH  = os.getenv("DNN_MODEL_PATH",  str(MODEL_DIR / "dnn_best.onnx"))
 LSTM_MODEL_PATH = os.getenv("LSTM_MODEL_PATH", str(MODEL_DIR / "lstm_best.onnx"))
+V2_MODEL_PATH   = os.getenv("V2_MODEL_PATH",   str(MODEL_DIR / "bilstm_v2.onnx"))
 NORM_FILE       = os.getenv("NORM_FILE",        str(MODEL_DIR / "norm_params.npz"))
 LSTM_NORM_FILE  = os.getenv("LSTM_NORM_FILE",   str(MODEL_DIR / "lstm_norm_params.npz"))
 
@@ -40,6 +41,7 @@ async def lifespan(app: FastAPI):
         lstm_path      = LSTM_MODEL_PATH,
         norm_path      = NORM_FILE,
         lstm_norm_path = LSTM_NORM_FILE,
+        v2_path        = V2_MODEL_PATH,
     )
     yield
     print("👋 Shutting down.")

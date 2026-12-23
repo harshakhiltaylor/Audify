@@ -11,8 +11,8 @@ export function wakeServer() {
   fetch(`${API_BASE}/health`).catch(() => {})
 }
 
-export type ModelChoice = "both" | "lstm" | "dnn"
-export type ModelId = "lstm" | "dnn"
+export type ModelChoice = "all" | ModelId
+export type ModelId = "v2" | "lstm" | "dnn"
 
 export interface Metrics {
   pesq_noisy: number
@@ -39,6 +39,7 @@ export interface Result {
 interface ApiResponse {
   duration_sec: number
   noisy_audio_b64: string
+  v2?: { audio_b64: string; metrics?: Metrics }
   dnn?: { audio_b64: string; metrics?: Metrics }
   lstm?: { audio_b64: string; metrics?: Metrics }
 }
@@ -101,7 +102,7 @@ export async function enhance(
 
   const data: ApiResponse = await res.json()
   const versions = [toVersion("noisy", data.noisy_audio_b64)]
-  for (const id of ["lstm", "dnn"] as const) {
+  for (const id of ["v2", "lstm", "dnn"] as const) {
     const out = data[id]
     if (out) versions.push(toVersion(id, out.audio_b64, out.metrics))
   }

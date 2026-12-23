@@ -18,6 +18,7 @@ class ModelRegistry:
     def __init__(self):
         self.dnn_model:  ort.InferenceSession = None
         self.lstm_model: ort.InferenceSession = None
+        self.v2_model:   ort.InferenceSession = None
         self.mean_vec:   np.ndarray     = None
         self.std_vec:    np.ndarray     = None
         self.lstm_mean:  np.ndarray     = None
@@ -28,7 +29,8 @@ class ModelRegistry:
              dnn_path:       str,
              lstm_path:      str,
              norm_path:      str,
-             lstm_norm_path: str):
+             lstm_norm_path: str,
+             v2_path:        str):
         """Load all models and stats from disk."""
         errors = []
 
@@ -45,6 +47,13 @@ class ModelRegistry:
             print(f"  ✅ LSTM loaded      ← {lstm_path}")
         else:
             errors.append(f"LSTM model not found: {lstm_path}")
+
+        # BiLSTM v2
+        if os.path.exists(v2_path):
+            self.v2_model = load_session(v2_path)
+            print(f"  ✅ BiLSTM v2 loaded ← {v2_path}")
+        else:
+            errors.append(f"BiLSTM v2 model not found: {v2_path}")
 
         # DNN norm params
         if os.path.exists(norm_path):
@@ -82,8 +91,12 @@ class ModelRegistry:
                 self.lstm_std   is not None)
 
     @property
+    def v2_ready(self) -> bool:
+        return self.v2_model is not None
+
+    @property
     def ready(self) -> bool:
-        return self.dnn_ready and self.lstm_ready
+        return self.dnn_ready and self.lstm_ready and self.v2_ready
 
 
 # Global singleton

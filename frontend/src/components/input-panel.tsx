@@ -101,7 +101,7 @@ export function InputPanel({
   onError: (message: string | null) => void
 }) {
   const [mode, setMode] = useState<"upload" | "record">("upload")
-  const [model, setModel] = useState<ModelChoice>("both")
+  const [model, setModel] = useState<ModelChoice>("all")
   const [noisy, setNoisy] = useState<File>()
   const [clean, setClean] = useState<File>()
   const recorder = useRecorder(MAX_SECONDS, (file) => onSubmit(file, undefined, model))
@@ -173,7 +173,8 @@ export function InputPanel({
           value={model}
           onChange={setModel}
           options={[
-            { value: "both", label: "Both" },
+            { value: "all", label: "All" },
+            { value: "v2", label: "BiLSTM v2" },
             { value: "lstm", label: "BiLSTM" },
             { value: "dnn", label: "DNN" },
           ]}

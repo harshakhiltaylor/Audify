@@ -5,18 +5,19 @@ const STEPS = [
   },
   {
     title: "Predict",
-    body: "For every frame, the network estimates how the voice alone would look. The DNN sees three frames at a time. The BiLSTM sees eleven, in both directions.",
+    body: "For every frame, the network estimates how the voice alone would look. The DNN sees three frames at a time and the BiLSTM eleven. BiLSTM v2 listens to many seconds, in both directions.",
   },
   {
     title: "Rebuild",
-    body: "The predicted loudness is combined with the original timing and turned back into sound.",
+    body: "The prediction is applied to your recording and turned back into sound. BiLSTM v2 corrects the timing of the sound waves as well as their loudness.",
   },
 ]
 
 const RESULTS = [
-  { name: "Original", pesq: "2.08", stoi: "0.91", snr: "2.2 dB" },
-  { name: "DNN", pesq: "2.23", stoi: "0.92", snr: "3.4 dB" },
-  { name: "BiLSTM", pesq: "2.40", stoi: "0.92", snr: "4.0 dB", best: true },
+  { name: "Original", pesq: "1.95", stoi: "0.92", snr: "1.2 dB" },
+  { name: "DNN", pesq: "2.17", stoi: "0.92", snr: "3.2 dB" },
+  { name: "BiLSTM", pesq: "2.39", stoi: "0.92", snr: "4.0 dB" },
+  { name: "BiLSTM v2", pesq: "2.79", stoi: "0.94", snr: "8.8 dB", best: true },
 ]
 
 export function About() {
@@ -45,15 +46,15 @@ export function About() {
             Which model to pick
           </h2>
           <p className="mt-5 max-w-prose leading-relaxed text-muted-foreground">
-            Start with the BiLSTM. Across 30 test clips it gave the best sound quality and the strongest noise
-            reduction. The DNN comes close behind. Both work best on steady background noise. Sudden clicks and
-            taps are only partly removed, and a recording that is already clean can lose some quality.
+            Start with BiLSTM v2. Across 200 test clips it gave the best sound quality and the strongest noise
+            reduction. It leaves a faint trace of the background so that quiet words are not lost. A soft voice
+            under loud taps can still come out faint, so speak close to the microphone.
           </p>
         </div>
         <div>
           <table className="w-full text-left tabular-nums">
             <caption className="caption-bottom pt-4 text-left text-[15px] text-muted-foreground">
-              Averages over 30 clips from the VoiceBank-DEMAND test set. PESQ rates sound quality, STOI
+              Averages over 200 clips from the VoiceBank-DEMAND test set. PESQ rates sound quality, STOI
               intelligibility, and segmental SNR how far the voice stands above the noise. Higher is better.
             </caption>
             <thead>

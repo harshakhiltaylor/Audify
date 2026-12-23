@@ -17,8 +17,10 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
     TF_CPP_MIN_LOG_LEVEL=2 \
-    MPLCONFIGDIR=/tmp/matplotlib \
-    NUMBA_CACHE_DIR=/tmp/numba \
+    MPLCONFIGDIR=/srv/cache/matplotlib \
+    NUMBA_CACHE_DIR=/srv/cache/numba \
+    NUMBA_CPU_NAME=generic \
+    NUMBA_CPU_FEATURES="" \
     FRONTEND_DIR=/srv/frontend
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
  && rm -rf /var/lib/apt/lists/*
@@ -26,6 +28,9 @@ COPY --from=python-deps /install /usr/local
 WORKDIR /srv/backend
 COPY backend/saved_models ./saved_models
 COPY backend/app ./app
+# Ship compiled audio code in the image, so a cold start does not compile it.
+# The generic CPU target above keeps the cache valid on any host.
+RUN python -m app.warmup
 COPY --from=frontend /frontend/build /srv/frontend
 EXPOSE 80
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-80}"]

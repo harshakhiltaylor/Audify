@@ -9,7 +9,7 @@ from your microphone, then compare two neural networks trained on VoiceBank-DEMA
 a residual DNN and a BiLSTM with temporal attention.
 
 **Live demo: [audify-ecru.vercel.app](https://audify-ecru.vercel.app)** (uploads up to 4.5 MB;
-the first request after idle time takes about 25 seconds)
+the first request after idle time takes about 10 seconds)
 
 ![Audify screenshot](docs/screenshot.png)
 

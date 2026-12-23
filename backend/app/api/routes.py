@@ -44,6 +44,7 @@ async def enhance_file(
     noisy_file:  UploadFile = File(...,  description="Noisy speech WAV"),
     clean_file:  UploadFile = File(None, description="Clean reference WAV (optional)"),
     model_type:  ModelType  = Query("both", description="dnn | lstm | both"),
+    plots:       bool       = Query(True, description="Include spectrogram images"),
 ):
     """
     Enhance a noisy speech file.
@@ -65,7 +66,7 @@ async def enhance_file(
             y_clean = load_audio_bytes(await clean_file.read())
 
         response = _build_response(y_noisy, y_clean, model_type,
-                                    filename=noisy_file.filename)
+                                    filename=noisy_file.filename, plots=plots)
         return _stream_json(response)
 
     except HTTPException:
@@ -81,6 +82,7 @@ async def enhance_file(
 class MicPayload(BaseModel):
     audio_b64:  str
     model_type: ModelType = "both"
+    plots:      bool = True
 
 
 @router.post("/enhance-mic", tags=["Enhancement"])
@@ -94,7 +96,8 @@ async def enhance_mic(payload: MicPayload):
         raw     = base64.b64decode(payload.audio_b64)
         y_noisy = load_audio_bytes(raw)
         response = _build_response(y_noisy, None, payload.model_type,
-                                    filename="microphone_recording")
+                                    filename="microphone_recording",
+                                    plots=payload.plots)
         return _stream_json(response)
     except HTTPException:
         raise
@@ -120,7 +123,7 @@ def _stream_json(payload: dict, chunk_size: int = 256 * 1024) -> StreamingRespon
     return StreamingResponse(chunks, media_type="application/json")
 
 
-def _build_response(y_noisy, y_clean, model_type, filename="") -> dict:
+def _build_response(y_noisy, y_clean, model_type, filename="", plots=True) -> dict:
     duration = len(y_noisy) / SAMPLE_RATE
     if duration > MAX_DURATION_SEC:
         raise HTTPException(
@@ -131,8 +134,9 @@ def _build_response(y_noisy, y_clean, model_type, filename="") -> dict:
         "filename":               filename,
         "duration_sec":           round(len(y_noisy) / SAMPLE_RATE, 2),
         "noisy_audio_b64":        audio_to_b64(y_noisy),
-        "noisy_spectrogram_b64":  spectrogram_to_b64(y_noisy, "Noisy Input"),
     }
+    if plots:
+        res["noisy_spectrogram_b64"] = spectrogram_to_b64(y_noisy, "Noisy Input")
 
     # ── DNN ──────────────────────────────────────────────────────────────────
     if model_type in ("dnn", "both"):
@@ -142,13 +146,15 @@ def _build_response(y_noisy, y_clean, model_type, filename="") -> dict:
         )
         entry = {
             "audio_b64":       audio_to_b64(y_dnn),
-            "spectrogram_b64": spectrogram_to_b64(y_dnn, "Enhanced — DNN"),
         }
+        if plots:
+            entry["spectrogram_b64"] = spectrogram_to_b64(y_dnn, "Enhanced — DNN")
         if y_clean is not None:
             entry["metrics"] = compute_all_metrics(y_clean, y_noisy, y_dnn)
-            entry["comparison_b64"] = comparison_plot_to_b64(
-                y_noisy, y_dnn, y_clean, "DNN"
-            )
+            if plots:
+                entry["comparison_b64"] = comparison_plot_to_b64(
+                    y_noisy, y_dnn, y_clean, "DNN"
+                )
         res["dnn"] = entry
 
     # ── LSTM ─────────────────────────────────────────────────────────────────
@@ -159,14 +165,15 @@ def _build_response(y_noisy, y_clean, model_type, filename="") -> dict:
         )
         entry = {
             "audio_b64":       audio_to_b64(y_lstm),
-            "spectrogram_b64": spectrogram_to_b64(y_lstm,
-                                                   "Enhanced — LSTM+Attn"),
         }
+        if plots:
+            entry["spectrogram_b64"] = spectrogram_to_b64(y_lstm, "Enhanced — LSTM+Attn")
         if y_clean is not None:
             entry["metrics"] = compute_all_metrics(y_clean, y_noisy, y_lstm)
-            entry["comparison_b64"] = comparison_plot_to_b64(
-                y_noisy, y_lstm, y_clean, "LSTM+Attention"
-            )
+            if plots:
+                entry["comparison_b64"] = comparison_plot_to_b64(
+                    y_noisy, y_lstm, y_clean, "LSTM+Attention"
+                )
         res["lstm"] = entry
 
     return res

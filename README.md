@@ -74,7 +74,7 @@ Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 │   │   ├── api/             Endpoints
 │   │   ├── models/          Architectures, inference and model loading
 │   │   └── utils/           Audio I/O, STFT, metrics, spectrograms
-│   ├── saved_models/        Trained weights and normalization statistics
+│   ├── saved_models/        ONNX models and normalization statistics
 │   └── tests/
 ├── frontend/
 │   └── src/
@@ -82,9 +82,12 @@ Run the tests with `pytest` from `backend/` and `npm test` from `frontend/`.
 │       ├── components/ui/   Shared UI in shadcn layout
 │       ├── hooks/           Synced playback and recording
 │       └── lib/             API client, WAV and spectrogram code
-├── training/train.py        Google Colab training script
+├── training/
+│   ├── train.py             Google Colab training script
+│   ├── export_onnx.py       Converts the Keras checkpoints for the backend
+│   └── checkpoints/         Trained Keras models
 ├── Dockerfile               UI and API in one image
-└── vercel.json              Deployment config
+└── vercel.json              Deployment: UI on the CDN, API in the container
 ```
 
 ## API
@@ -117,7 +120,11 @@ Add `plots=false` to leave out the spectrogram images.
 ## Training
 
 Paste the cells of `training/train.py` into a Google Colab GPU notebook and add your
-Kaggle credentials in cell 2. Copy the four output files into `backend/saved_models/`.
+Kaggle credentials in cell 2. Then:
+
+1. Copy the two `.keras` files into `training/checkpoints/` and the two `.npz` files into
+   `backend/saved_models/`.
+2. Convert the models: `pip install onnx h5py numpy && python training/export_onnx.py`
 
 Always replace the `.npz` files together with the models. The bundled BiLSTM was trained
 on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0 and std 1.
@@ -127,8 +134,8 @@ on features that were not normalized, so its `lstm_norm_params.npz` holds mean 0
 | Variable            | Default                               | Purpose                    |
 |---------------------|---------------------------------------|----------------------------|
 | `MAX_DURATION_SEC`  | `120`                                 | Longest accepted clip      |
-| `DNN_MODEL_PATH`    | `saved_models/dnn_best.keras`         | DNN model                  |
-| `LSTM_MODEL_PATH`   | `saved_models/lstm_best.keras`        | BiLSTM model               |
+| `DNN_MODEL_PATH`    | `saved_models/dnn_best.onnx`          | DNN model                  |
+| `LSTM_MODEL_PATH`   | `saved_models/lstm_best.onnx`         | BiLSTM model               |
 | `NORM_FILE`         | `saved_models/norm_params.npz`        | DNN normalization          |
 | `LSTM_NORM_FILE`    | `saved_models/lstm_norm_params.npz`   | BiLSTM normalization       |
 | `FRONTEND_DIR`      | `frontend/build`                      | Built UI to serve          |

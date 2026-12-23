@@ -4,9 +4,9 @@
 
 import os
 import numpy as np
-import tensorflow as tf
+import onnxruntime as ort
 
-from app.models.lstm_model import build_lstm_attention
+from app.models.runtime import load_session
 
 
 class ModelRegistry:
@@ -16,8 +16,8 @@ class ModelRegistry:
     """
 
     def __init__(self):
-        self.dnn_model:  tf.keras.Model = None
-        self.lstm_model: tf.keras.Model = None
+        self.dnn_model:  ort.InferenceSession = None
+        self.lstm_model: ort.InferenceSession = None
         self.mean_vec:   np.ndarray     = None
         self.std_vec:    np.ndarray     = None
         self.lstm_mean:  np.ndarray     = None
@@ -34,18 +34,14 @@ class ModelRegistry:
 
         # DNN
         if os.path.exists(dnn_path):
-            self.dnn_model = tf.keras.models.load_model(dnn_path)
+            self.dnn_model = load_session(dnn_path)
             print(f"  ✅ DNN loaded       ← {dnn_path}")
         else:
             errors.append(f"DNN model not found: {dnn_path}")
 
         # LSTM
         if os.path.exists(lstm_path):
-            # The saved model contains a Lambda layer, which Keras refuses to
-            # deserialize by default. Rebuild the architecture from code and
-            # load only the weights, so no pickled bytecode is executed.
-            self.lstm_model, _ = build_lstm_attention()
-            self.lstm_model.load_weights(lstm_path)
+            self.lstm_model = load_session(lstm_path)
             print(f"  ✅ LSTM loaded      ← {lstm_path}")
         else:
             errors.append(f"LSTM model not found: {lstm_path}")

@@ -17,7 +17,7 @@ export function Processing({ name, onCancel }: { name: string; onCancel: () => v
           <div className="h-full w-1/3 animate-[slide_1.4s_ease-in-out_infinite_alternate] rounded-full bg-primary" />
         </div>
         <p className="mt-4 min-h-12 text-[15px] text-muted-foreground">
-          {slow && "Still working. This takes about 10 seconds after a quiet period, and more for long recordings."}
+          {slow && "Still working. Long recordings can take up to a minute."}
         </p>
       </div>
       <Button variant="secondary" className="mt-4" onClick={onCancel}>

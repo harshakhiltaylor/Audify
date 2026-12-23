@@ -16,7 +16,6 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # ── Stage 3: runtime ──────────────────────────────────────────────────────────
 FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
-    TF_CPP_MIN_LOG_LEVEL=2 \
     MPLCONFIGDIR=/srv/cache/matplotlib \
     NUMBA_CACHE_DIR=/srv/cache/numba \
     NUMBA_CPU_NAME=generic \

@@ -16,6 +16,7 @@ frontend/build/
 *.webm
 dataset/
 !backend/tests/data/*.wav
+!frontend/public/samples/*.wav
 
 # Secrets and local config
 .env

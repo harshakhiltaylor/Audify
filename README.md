@@ -129,7 +129,8 @@ Add `plots=false` to leave out the spectrogram images.
 3. Combine it with the noisy phase and invert the STFT.
 
 BiLSTM v2 works differently. It removes rumble below 80 Hz, reads up to 14 seconds at once, and
-predicts a complex mask that corrects phase as well as magnitude.
+multiplies the STFT by a predicted mask. The mask is complex, but in tests it changed the phase by
+only about 0.5°, so nearly all of the improvement comes from magnitude.
 
 | Model              | Input per frame       | Layers                                                                       |
 |--------------------|-----------------------|------------------------------------------------------------------------------|

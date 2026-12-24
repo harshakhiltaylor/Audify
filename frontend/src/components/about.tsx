@@ -9,7 +9,7 @@ const STEPS = [
   },
   {
     title: "Rebuild",
-    body: "The prediction is applied to your recording and turned back into sound. BiLSTM v2 corrects the timing of the sound waves as well as their loudness.",
+    body: "The prediction is applied to your recording and turned back into sound. BiLSTM v2 decides how much of each frequency to keep at every moment, instead of drawing the voice from scratch.",
   },
 ]
 
